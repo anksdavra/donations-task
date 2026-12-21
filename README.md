@@ -43,3 +43,39 @@ for that write. Reading the table later could mistakenly count a newer donation.
 
 The API and worker write JSON logs with request or event IDs. They leave phone
 numbers and payment references out of the logs.
+
+## Deploy a test stack
+
+Use the AWS SAM CLI with a configured AWS account in a region that supports
+SMS. Check SMS spending limits and verify a test destination in the SNS sandbox.
+Sending texts can incur charges.
+
+```sh
+npm run build
+sam validate --lint
+sam deploy --guided --stack-name donations-task --capabilities CAPABILITY_IAM
+```
+
+SAM packages the compiled files under `dist/src`. Use the stack's `Endpoint`
+output as the full POST URL. I enabled IAM signing because the endpoint can
+send paid texts. Give the caller `execute-api:Invoke` on the route. Any HTTP
+client with AWS Signature V4 support can call it.
+
+For a smoke test in Postman, select AWS Signature authentication, service
+`execute-api` and the stack region. Use temporary credentials including the
+session token. Send the example body with your own verified test number.
+Repeat it unchanged, then change the reference to `gift-002`. Expect 201,
+200, 201 and one text. Check both Lambda logs in CloudWatch for failures.
+Remove the test stack with `sam delete --stack-name donations-task`. This
+also deletes the donor table.
+
+## Limits
+
+- A shared or changed phone number can give the wrong count. For a real
+  payment system I would use a donor ID and look up the verified contact
+  details and consent separately.
+- The set must fit in one DynamoDB item (400 KB). For a long donation history
+  I would store individual donations and update a counter in a transaction.
+- Stream delivery is at least once. A retry after SNS accepted a message can
+  send a duplicate. Lambda retries a failed record up to three times. Before
+  production I would add a failed-event destination and an alarm for missed texts.
