@@ -1,17 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createHandler } from '../src/api';
-import { createNotifier } from '../src/thanks';
-
-import { writeFileSync } from 'node:fs';
+import { thankYouMessage } from '../src/thanks';
 import { authorize, issueToken } from './auth';
 
 const key = randomBytes(32);
 const donations = new Map<string, Set<string>>();
-const notify = createNotifier(async (_, message) => {
-  console.log(JSON.stringify({ event: 'sms_preview', message }));
-});
 
 const submit = createHandler(async ({ phone, donationId }) => {
   const ids = donations.get(phone) ?? new Set<string>();
@@ -20,8 +16,8 @@ const submit = createHandler(async ({ phone, donationId }) => {
   ids.add(donationId);
   donations.set(phone, ids);
 
-  const NewImage = { phone: { S: phone }, donationIds: { SS: [...ids] } };
-  await notify({ Records: [{ eventID: randomUUID(), dynamodb: { NewImage } }] });
+  const message = thankYouMessage(ids.size);
+  if (message) console.log(JSON.stringify({ event: 'sms_preview', message }));
   return true;
 });
 
