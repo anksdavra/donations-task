@@ -52,6 +52,24 @@ Resources:
             Path: /donations
             Method: POST
 
+  NotifyDonor:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: notify.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: '*'
+      Events:
+        DonationAdded:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt Donors.StreamArn
+            StartingPosition: TRIM_HORIZON
+            BatchSize: 1
+            MaximumRetryAttempts: 3
+
 Outputs:
   Endpoint:
     Value: !Sub 'https://${DonationsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/donations'
