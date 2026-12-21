@@ -1,51 +1,45 @@
-# CRUK Node.js Recruitment Assignment
+# Donation thank-you service
 
-**Note - for the Python version of this exercise please click [[HERE](https://github.com/CRUKorg/cruk-backend-assignment/tree/python-version)]**
+`POST /donations` records a completed donation. It does not take payment.
+I assumed the caller has already checked SMS consent and supplies a stable
+payment reference. A phone number identifies a donor for this exercise.
 
-## Functional Requirements
+The first donation gets no text. The second, third and each later donation
+trigger a thank-you. Reusing the same reference for the same phone is a retry.
 
-- Build a service in Node.js that can be deployed to AWS.
-- The service should expose an API that can be consumed from any client.
-- The service should check how many donations a user has made and send them a special thank you message if they make 2 or more donations.
+## Run the tests
 
-## Output Package Requirements
+Use Node.js 22 and npm.
 
-Please check the specific Output Package requirements for the engineering role you are applying for [HERE](./docs)
+```sh
+npm ci
+npm test
+```
 
-### FAQ's
+This compiles the TypeScript and runs the Node test suite without AWS credentials.
+The two Lambda entry points use the AWS SDK v3 included in the Node.js runtime.
+The tests substitute the database write and SMS publisher.
 
-*Any client - what are the clients?*
+## Request
 
-A client is a consumer of the API (e.g. web app, another backend service, a mobile app, etc). In this case "Any client" means for us, the API can and should be implemented independently of who/what is going to consume it.
+Send JSON with an international phone number and a reference of up to 64
+letters, digits, underscores or hyphens.
 
-*Does this sit behind an API Gateway?*
+```json
+{"phone":"+447700900123","donationId":"gift-001"}
+```
 
-Whilst this is not strictly required, it’s just one of various solutions on AWS for exposing your API.
+| HTTP | Meaning |
+| --- | --- |
+| 201 | Donation recorded. SMS delivery happens separately. |
+| 200 | Already recorded. No new text is queued. |
+| 400 | Missing or invalid details. |
+| 503 | Storage error. Retry with the same reference. |
 
-*How is authentication performed?*
+DynamoDB stores a set of references per phone. A conditional update checks for
+a duplicate and adds the reference in one write, even if two requests arrive
+together. The notification Lambda reads the set size from the stream image
+for that write. Reading the table later could mistakenly count a newer donation.
 
-We are not looking at the implementation of the authentication in the code challenge.
-
-*Will the API receive a token in the header (JWT with authentication service defined)?*
-
-Not necessarily, as per the answer above the authentication is not required for this task.
-
-*Will only certain roles be able to call the API (e.g., AWS IAM Permissions with AWS API Gateway)?*
-
-Again, no authorization or permissions are expected to be set for the coding challenge. We can discuss these things during the F2F interview.
-
-*Will I need to persist donations data in a database?*
-
-Most candidates have used an in-memory store which saves them time to provision and deploy machines/databases. If you want to use a specific data store we don’t have any objection.
-
-*Is there a standardised/preferred method of logging?*
-
-We don’t expect the coding challenge to be production-ready and ship logs anywhere but having basic error handling is considered a minimum requirement. You will definitely get extra points if you handle and log successfully edge-cases and critical paths (e.g. fatal errors).
-
-*In terms of deploying to AWS, should I include a build pipeline or can that be done manually?*
-
-Do it manually, it's a one-time thing.
-
-*Can we implement this using AWS Lambda?*
-
-Absolutely! Show us your AWS skills.
+The API and worker write JSON logs with request or event IDs. They leave phone
+numbers and payment references out of the logs.
