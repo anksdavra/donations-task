@@ -79,3 +79,18 @@ also deletes the donor table.
 - Stream delivery is at least once. A retry after SNS accepted a message can
   send a duplicate. Lambda retries a failed record up to three times. Before
   production I would add a failed-event destination and an alarm for missed texts.
+
+## Try the API locally
+
+After `npm ci`, run `npm start`. In a second terminal run:
+
+```sh
+for id in gift-001 gift-002 gift-002; do
+  curl -i http://127.0.0.1:3000/donations \
+    -H 'Content-Type: application/json' \
+    -d "{\"phone\":\"+447700900123\",\"donationId\":\"$id\"}"
+done
+```
+
+Expect 201, 201 and 200. The server prints one SMS preview. Local mode
+uses no AWS credentials and sends no real texts. Ctrl+C clears the in-memory data.
