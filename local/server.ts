@@ -1,8 +1,12 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createHandler } from '../src/api';
 import { createNotifier } from '../src/thanks';
 
+import { writeFileSync } from 'node:fs';
+import { authorize, issueToken } from './auth';
+
+const key = randomBytes(32);
 const donations = new Map<string, Set<string>>();
 const notify = createNotifier(async (_, message) => {
   console.log(JSON.stringify({ event: 'sms_preview', message }));
@@ -26,6 +30,13 @@ createServer(async (req, res) => {
     return;
   }
 
+  const status = await authorize(req.headers.authorization, key);
+  if (status !== 200) {
+    if (status === 401) res.setHeader('WWW-Authenticate', 'Bearer');
+    res.writeHead(status).end(status === 401 ? 'Unauthorized\n' : 'Forbidden\n');
+    return;
+  }
+
   let body = '';
   req.setEncoding('utf8');
   for await (const chunk of req) {
@@ -38,6 +49,8 @@ createServer(async (req, res) => {
 
   const result = await submit({ body, requestContext: { requestId: randomUUID() } });
   res.writeHead(result.statusCode).end(result.body + '\n');
-}).listen(3000, '127.0.0.1', () => {
+}).listen(3000, '127.0.0.1', async () => {
+  writeFileSync('dist/local/token', await issueToken(key), { mode: 0o600 });
+  console.log('Copy the test token with pbcopy < dist/local/token');
   console.log('Listening on http://127.0.0.1:3000/donations');
 });
