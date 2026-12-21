@@ -1,0 +1,57 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    CodeUri: dist/src/
+    Timeout: 10
+
+Resources:
+  Donors:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: phone
+          AttributeType: S
+      KeySchema:
+        - AttributeName: phone
+          KeyType: HASH
+      StreamSpecification:
+        StreamViewType: NEW_IMAGE
+
+  DonationsApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Auth:
+        EnableIamAuthorizer: true
+        DefaultAuthorizer: AWS_IAM
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowMethods: [POST]
+        AllowHeaders: ['*']
+
+  RecordDonation:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: record.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Donors
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt Donors.Arn
+      Events:
+        Submit:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DonationsApi
+            Path: /donations
+            Method: POST
+
+Outputs:
+  Endpoint:
+    Value: !Sub 'https://${DonationsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/donations'
