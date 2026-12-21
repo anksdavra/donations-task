@@ -1,6 +1,14 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 
+Parameters:
+  JwtIssuer:
+    Type: String
+    AllowedPattern: 'https://.+'
+  JwtAudience:
+    Type: String
+    MinLength: 1
+
 Globals:
   Function:
     Runtime: nodejs22.x
@@ -25,8 +33,16 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       Auth:
-        EnableIamAuthorizer: true
-        DefaultAuthorizer: AWS_IAM
+        DefaultAuthorizer: DonationJwt
+        Authorizers:
+          DonationJwt:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Ref JwtIssuer
+              audience:
+                - !Ref JwtAudience
+            AuthorizationScopes:
+              - donations:write
       CorsConfiguration:
         AllowOrigins: ['*']
         AllowMethods: [POST]
