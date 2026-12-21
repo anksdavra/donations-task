@@ -10,7 +10,7 @@
     "start": "npm run build && node dist/local/server.js"
   },
   "devDependencies": {
-    "@types/node": "22.5.4",
+    "@types/node": "26.6.12",
     "jose": "5.2.0",
     "typescript": "5.5.4"
   }
