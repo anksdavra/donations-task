@@ -33,6 +33,8 @@ letters, digits, underscores or hyphens.
 | --- | --- |
 | 201 | Donation recorded. SMS delivery happens separately. |
 | 200 | Already recorded. No new text is queued. |
+| 401 | Missing or invalid bearer token. |
+| 403 | Token lacks the donations:write scope. |
 | 400 | Missing or invalid details. |
 | 503 | Storage error. Retry with the same reference. |
 
@@ -57,13 +59,14 @@ sam deploy --guided --stack-name donations-task --capabilities CAPABILITY_IAM
 ```
 
 SAM packages the compiled files under `dist/src`. Use the stack's `Endpoint`
-output as the full POST URL. I enabled IAM signing because the endpoint can
-send paid texts. Give the caller `execute-api:Invoke` on the route. Any HTTP
-client with AWS Signature V4 support can call it.
+output as the full POST URL. During guided deployment supply the HTTPS issuer
+URL and audience for an existing OAuth provider (JwtIssuer and JwtAudience).
+Configure the provider to issue RSA-signed access tokens with the
+`donations:write` scope. API Gateway validates these before running Lambda.
+The local test token only works on your machine.
 
-For a smoke test in Postman, select AWS Signature authentication, service
-`execute-api` and the stack region. Use temporary credentials including the
-session token. Send the example body with your own verified test number.
+For a smoke test in Postman select Bearer Token and paste the access token.
+Send the example body with your own verified test number.
 Repeat it unchanged, then change the reference to `gift-002`. Expect 201,
 200, 201 and one text. Check both Lambda logs in CloudWatch for failures.
 Remove the test stack with `sam delete --stack-name donations-task`. This
@@ -82,11 +85,18 @@ also deletes the donor table.
 
 ## Try the API locally
 
-After `npm ci`, run `npm start`. In a second terminal run:
+After `npm ci`, run `npm start`. The server creates a one-hour token using
+a fresh key on each start. Restart to renew it. For Postman, run
+`pbcopy < dist/local/token` from the repository in a second Mac terminal.
+Choose Authorization → Bearer Token, paste the token and POST the example
+JSON to `http://127.0.0.1:3000/donations`.
+
+Alternatively use curl from the repository root:
 
 ```sh
 for id in gift-001 gift-002 gift-002; do
   curl -i http://127.0.0.1:3000/donations \
+    -H "Authorization: Bearer $(cat dist/local/token)" \
     -H 'Content-Type: application/json' \
     -d "{\"phone\":\"+447700900123\",\"donationId\":\"$id\"}"
 done
