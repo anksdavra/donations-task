@@ -1,0 +1,43 @@
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { createHandler } from '../src/api';
+import { createNotifier } from '../src/thanks';
+
+const donations = new Map<string, Set<string>>();
+const notify = createNotifier(async (_, message) => {
+  console.log(JSON.stringify({ event: 'sms_preview', message }));
+});
+
+const submit = createHandler(async ({ phone, donationId }) => {
+  const ids = donations.get(phone) ?? new Set<string>();
+  if (ids.has(donationId)) return false;
+
+  ids.add(donationId);
+  donations.set(phone, ids);
+
+  const NewImage = { phone: { S: phone }, donationIds: { SS: [...ids] } };
+  await notify({ Records: [{ eventID: randomUUID(), dynamodb: { NewImage } }] });
+  return true;
+});
+
+createServer(async (req, res) => {
+  if (req.method !== 'POST' || req.url !== '/donations') {
+    res.writeHead(404).end('Use POST /donations\n');
+    return;
+  }
+
+  let body = '';
+  req.setEncoding('utf8');
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 4096) {
+      res.writeHead(413).end();
+      return;
+    }
+  }
+
+  const result = await submit({ body, requestContext: { requestId: randomUUID() } });
+  res.writeHead(result.statusCode).end(result.body + '\n');
+}).listen(3000, '127.0.0.1', () => {
+  console.log('Listening on http://127.0.0.1:3000/donations');
+});
