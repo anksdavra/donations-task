@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createHandler } from '../src/api';
@@ -50,7 +51,17 @@ createServer(async (req, res) => {
   const result = await submit({ body, requestContext: { requestId: randomUUID() } });
   res.writeHead(result.statusCode).end(result.body + '\n');
 }).listen(3000, '127.0.0.1', async () => {
-  writeFileSync('dist/local/token', await issueToken(key), { mode: 0o600 });
-  console.log('Copy the test token with pbcopy < dist/local/token');
+  const token = await issueToken(key);
+  writeFileSync('dist/local/token', token, { mode: 0o600 });
+  if (process.argv.includes('--copy-token')) {
+    const result = spawnSync('pbcopy', { input: token });
+    if (result.status === 0) {
+      console.log('Token copied. Paste it into Postman under Authorization > Bearer Token.');
+    } else {
+      console.error('Clipboard unavailable. The token is in dist/local/token.');
+    }
+  } else {
+    console.log('Copy the test token with pbcopy < dist/local/token');
+  }
   console.log('Listening on http://127.0.0.1:3000/donations');
 });

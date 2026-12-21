@@ -85,7 +85,7 @@ also deletes the donor table.
 
 ## Try the API locally
 
-After `npm ci`, run `npm start`. The server creates a one-hour token using
+After `npm ci`, run `npm start`. On macOS, use `npm start -- --copy-token` to start the server and copy the token to the clipboard in one step. The server creates a one-hour token using
 a fresh key on each start. Restart to renew it. For Postman, run
 `pbcopy < dist/local/token` from the repository in a second Mac terminal.
 Choose Authorization → Bearer Token, paste the token and POST the example
